@@ -50,7 +50,7 @@ public class NativeSystemCheck {
     public static void main(String[] args) {
         try {
             File path = new File(args[0]);
-            if (!path.isFile()) throw new AssertionError("Missing SnakeSystem.circ");
+            if (!path.isFile()) throw new AssertionError("Missing diagnostic circuit: " + path);
             LogisimFile file = new Loader(null).openLogisimFile(path);
             Project project = new Project(file);
             CircuitState bus = new CircuitState(project, file.getCircuit("SnakeBus"));
@@ -76,6 +76,20 @@ public class NativeSystemCheck {
             System.out.println("PASS SnakeBus: " + vectors.length + " address/write/read vectors");
             CircuitState cpu = new CircuitState(project, file.getMainCircuit());
             cpu.getPropagator().propagate();
+            CircuitState io = null;
+            for (CircuitState child : cpu.getSubstates())
+                if (child.getCircuit().getName().equals("SnakeIO")) io = child;
+            if (io == null) throw new AssertionError("Missing child SnakeIO in diagnostic circuit");
+            Component right = null;
+            for (Component component : io.getCircuit().getNonWires())
+                if (component.getFactory().getName().equals("Button")
+                        && "右".equals(component.getAttributeSet().getValue(StdAttr.LABEL)))
+                    right = component;
+            if (right == null) throw new AssertionError("Missing right Button in SnakeIO");
+            eq("cold pending",0,net(io,"PENDING"));
+            io.setData(right,new InstanceDataSingleton(Value.TRUE));
+            io.markComponentAsDirty(right);
+            cpu.getPropagator().propagate();
             int[][] expectedWrites = {{1,2},{2,1},{3,2},{4,0x188},{16,1},{31,0x8000}};
             int writes = 0;
             for(int i=0;i<800;i++) {
@@ -86,7 +100,12 @@ public class NativeSystemCheck {
                     writes++;
                 }
                 cpu.getPropagator().tick(); cpu.getPropagator().propagate();
-
+                if (i == 1) {
+                    eq("right button latched",2,net(io,"PENDING"));
+                    io.setData(right,new InstanceDataSingleton(Value.FALSE));
+                    io.markComponentAsDirty(right);
+                    cpu.getPropagator().propagate();
+                }
             }
             eq("observed MMIO write count",6,writes);
             eq("smoke result",0x600d,get(cpu,"A_RESULT"));
@@ -109,7 +128,24 @@ public class NativeSystemCheck {
             eq("actual RAM sentinel at byte 8",0x66,((Integer)read.invoke(memory,(long)(2))));
             eq("stored EVENTS",2,((Integer)read.invoke(memory,(long)(0x500/4))));
             eq("stored status",0x600d,((Integer)read.invoke(memory,(long)(0x50c/4))));
-            System.out.println("PASS CPU: smoke ROM, RAM isolation, 6 writes, result 0x600d");
+            eq("pending after CPU ACK",0,net(io,"PENDING"));
+            eq("display score",1,net(io,"SCORE"));
+            eq("display paused state",2,net(io,"STATE"));
+            eq("display food",0x188,net(io,"FOOD"));
+            Component matrix = null;
+            for (Component component : io.getCircuit().getNonWires())
+                if (component.getFactory().getName().equals("DotMatrix")) matrix = component;
+            if (matrix == null) throw new AssertionError("Missing DotMatrix in SnakeIO");
+            // Check the connected display ports in native matrix order (MSB is the left pixel).
+            Value topRow = io.getValue(matrix.getEnd(0).getLocation());
+            Value bottomRow = io.getValue(matrix.getEnd(15).getLocation());
+            if (!topRow.isFullyDefined() || !bottomRow.isFullyDefined())
+                throw new AssertionError("Undefined matrix diagonal rows: " + topRow + "/" + bottomRow);
+            eq("ROW0 top-left",0x8000,topRow.toIntValue());
+            eq("ROW15 bottom-right",1,bottomRow.toIntValue());
+            for (int y=1;y<15;y++) eq("other row "+y,0,net(io,"R"+y));
+            System.out.println("PASS CPU: real right Button, EVENTS 02, ACK clears, RAM isolation,");
+            System.out.println("          6 writes, result 0x600d, score 01, paused, food 0188, diagonal rows");
             System.exit(0);
         } catch (Throwable error) {
             error.printStackTrace();
