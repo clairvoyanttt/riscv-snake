@@ -2,7 +2,13 @@
 
 硬件综合训练三人团队项目，基于自制单周期 RISC-V CPU，在课程版 Logisim 中运行 16×16 贪吃蛇。
 
-## 开工说明
+## 开始试玩
+
+用课程版 Logisim 20200118 打开 [整机电路 SnakeSystem.circ](snake/system/SnakeSystem.circ)，游戏 ROM 已内嵌。复位并启动时钟后，右键主电路右上方的 `SnakeIO`，选 **查看SnakeIO**。在面板上按白色“开始／暂停”键开局。 [图解和完整步骤](snake/运行与演示.md)
+
+复制工程时保留整个 `snake/`。游戏电路、独立 [诊断电路](snake/system/SnakeSystem-diagnostic.circ)、外设、两个 JAR 和游戏 ROM 都按此目录结构存放。
+
+## 团队分工
 
 先阅读 [三人协作计划书](docs/三人协作计划书.md)，再使用其中对应角色的 Agent 启动指令。
 
@@ -14,10 +20,6 @@
 
 三人按计划书第 3 节共用接口，独立验证模块后进行联调。A 维护最终电路，B 交付独立外设，C 交付汇编与 ROM。
 
-## 当前进度
+## 测试和验收
 
-已完成三人协作计划及 A 的独立 CPU/MMIO 接入与诊断 ROM，原生仿真通过，课程版 GUI 已打开并运行诊断。B 外设和 C 游戏程序待接入。
-
-从 [A 阶段运行与交接](snake/运行与演示.md) 开始，打开 `snake/system/SnakeSystem.circ` 可运行内嵌诊断 ROM。课程基础电路、两个依赖 JAR、课程版 Logisim 和 RARS 的分发清单见计划书第 2 节。
-
-后续可分别使用 feat/cpu-system、feat/io-panel、feat/snake-game 分支提交各自的模块。
+课程版 Logisim 的整机仿真已验证 CPU 读取真实按键、ACK 清除、点阵与 RAM 隔离，也验证了首食、转向、暂停、继续、撞墙和重开。复测命令和诊断读数见 [运行与演示](snake/运行与演示.md)。队友独立试玩和互评视频待团队完成。
